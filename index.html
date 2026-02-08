@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>El Oro Mining Concessions - Gap Analysis</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin: 0; padding: 0; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+        .info { 
+            padding: 10px 14px; 
+            background: white; 
+            border-radius: 5px; 
+            box-shadow: 0 0 15px rgba(0,0,0,0.2);
+            max-width: 300px;
+        }
+        .info h4 { margin: 0 0 8px; color: #333; }
+        .legend { line-height: 24px; }
+        .legend i { width: 18px; height: 18px; float: left; margin-right: 8px; opacity: 0.7; }
+        #stats {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            max-width: 280px;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 13px;
+        }
+        #stats h3 { margin: 0 0 10px; font-size: 15px; }
+        #stats table { width: 100%; border-collapse: collapse; }
+        #stats td { padding: 3px 0; }
+        #stats .label { color: #666; }
+        #stats .value { text-align: right; font-weight: 600; }
+        .canton-label {
+            background: transparent;
+            border: none;
+            font-weight: bold;
+            font-size: 11px;
+            color: #333;
+            text-shadow: 1px 1px 2px white, -1px -1px 2px white;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div id="stats">
+        <h3>🔍 El Oro Concession Analysis</h3>
+        <table>
+            <tr><td class="label">Total Concessions:</td><td class="value" id="total">Loading...</td></tr>
+            <tr><td class="label">Active (Inscrita):</td><td class="value" id="active">-</td></tr>
+            <tr><td class="label">Pending (Trámite):</td><td class="value" id="pending">-</td></tr>
+            <tr><td class="label">Total Area:</td><td class="value" id="area">-</td></tr>
+        </table>
+        <hr style="margin: 10px 0; border: none; border-top: 1px solid #eee;">
+        <div style="font-size: 11px; color: #666;">
+            <strong>Target Cantons:</strong><br>
+            Portovelo • Zaruma • Piñas • Atahualpa
+        </div>
+        <hr style="margin: 10px 0; border: none; border-top: 1px solid #eee;">
+        <div style="font-size: 11px;">
+            <span style="display:inline-block;width:12px;height:12px;background:#e74c3c;margin-right:5px;"></span> Inscrita (Active)<br>
+            <span style="display:inline-block;width:12px;height:12px;background:#f39c12;margin-right:5px;"></span> Trámite (Pending)<br>
+            <span style="display:inline-block;width:12px;height:12px;background:#3498db;margin-right:5px;"></span> Other
+        </div>
+    </div>
+    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Initialize map centered on Portovelo-Zaruma area
+        const map = L.map('map').setView([-3.72, -79.62], 11);
+        
+        // Add base layers
+        const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        });
+        
+        const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: '© Esri'
+        });
+        
+        const terrain = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenTopoMap'
+        });
+        
+        terrain.addTo(map);
+        
+        L.control.layers({
+            'Terrain': terrain,
+            'Satellite': satellite,
+            'OpenStreetMap': osm
+        }).addTo(map);
+        
+        // Style function
+        function style(feature) {
+            const status = feature.properties.eac || '';
+            let color = '#3498db'; // default blue
+            
+            if (status === 'INSCRITA') {
+                color = '#e74c3c'; // red for active
+            } else if (status === 'TRAMITE') {
+                color = '#f39c12'; // orange for pending
+            }
+            
+            return {
+                fillColor: color,
+                weight: 1,
+                opacity: 1,
+                color: '#333',
+                fillOpacity: 0.5
+            };
+        }
+        
+        // Popup content
+        function onEachFeature(feature, layer) {
+            const p = feature.properties;
+            const popup = `
+                <div class="info">
+                    <h4>${p.com || 'Unknown'}</h4>
+                    <table style="font-size:12px;">
+                        <tr><td><b>Code:</b></td><td>${p.nam || '-'}</td></tr>
+                        <tr><td><b>Holder:</b></td><td>${p.ttm || '-'}</td></tr>
+                        <tr><td><b>Canton:</b></td><td>${p.dpa_descan || '-'}</td></tr>
+                        <tr><td><b>Area:</b></td><td>${p.ach ? p.ach.toFixed(2) + ' ha' : '-'}</td></tr>
+                        <tr><td><b>Mineral:</b></td><td>${p.tmm || '-'}</td></tr>
+                        <tr><td><b>Status:</b></td><td>${p.eac || '-'}</td></tr>
+                        <tr><td><b>Regime:</b></td><td>${p.rgm || '-'}</td></tr>
+                        <tr><td><b>Type:</b></td><td>${p.sol || '-'}</td></tr>
+                    </table>
+                </div>
+            `;
+            layer.bindPopup(popup);
+        }
+        
+        // Load GeoJSON
+        fetch('layers/el_oro_wgs84.geojson')
+            .then(response => response.json())
+            .then(data => {
+                const geojsonLayer = L.geoJSON(data, {
+                    style: style,
+                    onEachFeature: onEachFeature
+                }).addTo(map);
+                
+                // Calculate stats
+                let total = data.features.length;
+                let active = 0;
+                let pending = 0;
+                let totalArea = 0;
+                
+                data.features.forEach(f => {
+                    const status = f.properties.eac || '';
+                    if (status === 'INSCRITA') active++;
+                    else if (status === 'TRAMITE') pending++;
+                    if (f.properties.ach) totalArea += f.properties.ach;
+                });
+                
+                document.getElementById('total').textContent = total;
+                document.getElementById('active').textContent = active;
+                document.getElementById('pending').textContent = pending;
+                document.getElementById('area').textContent = totalArea.toFixed(0) + ' ha';
+                
+                // Fit to bounds
+                map.fitBounds(geojsonLayer.getBounds());
+            })
+            .catch(err => console.error('Error loading GeoJSON:', err));
+        
+        // Add scale
+        L.control.scale({imperial: false}).addTo(map);
+    </script>
+</body>
+</html>
